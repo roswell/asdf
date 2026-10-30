@@ -40,66 +40,41 @@ workflow:
   rules:
     - if: '$CI_SERVER_URL == "https://git.sift.net"'
 
+# Every implementation runs in the Common Lisp Foundation's image,
+# containers.common-lisp.net/cl-docker-images/$l:$IMAGE_TAG (the templates'
+# default IMAGE; the same images are clfoundation/$l on Docker Hub).  They
+# are rebuilt weekly, so IMAGE_TAG latest follows each implementation's
+# current release.  To pin one, set IMAGE_TAG in its matrix entry.
 .matrix_common_lisp:
   parallel:
     matrix:
-      - l: sbcl
-        IMAGE: rpgoldman/sbcl:trixie
+      - l: [sbcl, ccl, abcl, clisp, ecl, cmucl]
 
       - l: allegro
-        IMAGE: rpgoldman/allegro11express
 
       - l: allegro
-        IMAGE: rpgoldman/allegro11express
         variant: modern
-
-      - l: abcl
-        IMAGE: rpgoldman/abcl:1.9.2-jdk21-jammy
-
-      - l: ccl
-        IMAGE: clfoundation/ccl:1.13-trixie
-
-      - l: clisp
-
-      - l: ecl
-        IMAGE: rpgoldman/ecl:26.3.27-trixie
-
-      - l: cmucl
 
 .matrix_regression_pass:
   parallel:
     matrix:
-      - l: sbcl
-        IMAGE: rpgoldman/sbcl:trixie
+      - l: [sbcl, ccl, abcl, clisp]
 
       - l: allegro
-        IMAGE: rpgoldman/allegro11express
 
       - l: allegro
-        IMAGE: rpgoldman/allegro11express
         variant: modern
-
-      - l: abcl
-        IMAGE: rpgoldman/abcl:1.9.2-jdk21-jammy
-
-      - l: ccl
-        IMAGE: clfoundation/ccl:1.13-trixie
-
-      - l: clisp
 
 .matrix_regression_fail:
   parallel:
     matrix:
-      - l: ecl
-        IMAGE: rpgoldman/ecl:26.3.27-trixie
-
-      - l: cmucl
+      - l: [ecl, cmucl]
 
 
 .build_ASDF:
   stage: build
   image:
-    name: rpgoldman/sbcl:trixie
+    name: containers.common-lisp.net/cl-docker-images/sbcl:latest
     # entrypoint: ["/bin/bash"]
   script:
     # - echo "Running custom entrypoint."
