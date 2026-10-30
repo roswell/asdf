@@ -70,6 +70,25 @@ workflow:
     matrix:
       - l: [ecl, cmucl]
 
+      # Implementations waiting on upstream changes, each also in the CLF
+      # images (containers.common-lisp.net/cl-docker-images/$l).  Uncomment
+      # an entry once what it waits on has landed; move it to
+      # .matrix_regression_pass when it runs clean.
+      #
+      # clasp: needs !218 (Clasp bytecode and FASO support in
+      # uiop:compile-file*, and Clasp's options in test/run-tests.sh).
+      # - l: clasp
+      #
+      # dotcl: needs !252 (dotcl support in UIOP), the dotcl case in
+      # test/run-tests.sh and test/script-support.lisp, and dotcl's fix for
+      # merge-pathnames keeping :back after a directory name.
+      # - l: dotcl
+      #
+      # egcl: needs EGCL support in UIOP and the test harness, and an EGCL
+      # release after atgreen/evergreen#874 (0.0.11 loses class-allocated
+      # slots when this ASDF is loaded over its own; fixed on EGCL's main).
+      # - l: egcl
+
 
 .build_ASDF:
   stage: build
