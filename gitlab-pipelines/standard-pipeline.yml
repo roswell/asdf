@@ -89,29 +89,20 @@ workflow:
       # slots when this ASDF is loaded over its own; fixed on EGCL's main).
       # - l: egcl
 
-# The upgrade tests (test-upgrade over the tags in test/run-tests.sh) run
-# everything in .matrix_common_lisp but CLISP, which has its own job below.
 .matrix_upgrade_pass:
   parallel:
     matrix:
-      - l: [sbcl, ccl, abcl, ecl, cmucl]
+      - l: [sbcl, ccl, abcl, ecl, clisp]
 
       - l: allegro
 
       - l: allegro
         variant: modern
 
-# CLISP's upgrade test segfaults on gitlab.common-lisp.net's runner, every
-# time and at the same step (from 3.3.1 by ()'load-asdf-fasl, just after
-# loading asdf.asd), yet passes in the same image everywhere else -- with
-# stdin a pipe, one CPU, CI's path, a CI-sized environment, and in a plain
-# docker run on the runner's own host.  Allowed to fail until that is
-# understood; CLISP's REQUIRE upgrade and regression tests pass and stay
-# required.
 .matrix_upgrade_fail:
   parallel:
     matrix:
-      - l: [clisp]
+      - l: [cmucl]
 
 
 .build_ASDF:
