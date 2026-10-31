@@ -379,16 +379,16 @@ upgrade_tags () {
     # We picked the last and first in each relevant series, plus 2.26.
 
     if [ "$lisp" = cmucl ]; then
-        echo REQUIRE 3.3.2 3.3.1 3.3.0
+        echo REQUIRE 3.3.7 3.3.6 3.3.5 3.3.4 3.3.3 3.3.2 3.3.1 3.3.0
     elif [ "$lisp" = sbcl ] || [ "$lisp" = ecl ] || [ "$lisp" = clisp ]; then
         # The upgrade from ASDF 2.26 (2012) no longer works on current SBCL,
         # ECL or CLISP: right after loading 2.26, "The function NIL is
         # undefined" (SBCL 2.4.9 and 2.6.10, ECL 26.3.27 and 26.5.5), and an
         # abort with no message on CLISP 2.49.95.  Every later tag below
         # upgrades cleanly on all three.
-        echo REQUIRE 3.3.2 3.3.1 3.3.0 3.2.1 3.2.0 3.1.7 3.1.2 3.0.3
+        echo REQUIRE 3.3.7 3.3.6 3.3.5 3.3.4 3.3.3 3.3.2 3.3.1 3.3.0 3.2.1 3.2.0 3.1.7 3.1.2 3.0.3
     else
-        echo REQUIRE 3.3.2 3.3.1 3.3.0 3.2.1 3.2.0 3.1.7 3.1.2 3.0.3 2.26
+        echo REQUIRE 3.3.7 3.3.6 3.3.5 3.3.4 3.3.3 3.3.2 3.3.1 3.3.0 3.2.1 3.2.0 3.1.7 3.1.2 3.0.3 2.26
     fi
 
     #echo 3.1.7 3.1.6 3.1.5 3.1.4 3.1.3 3.1.2
