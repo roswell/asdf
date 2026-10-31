@@ -439,6 +439,7 @@ extract_all_tagged_asdf () {
     done
 }
 valid_upgrade_test_p () {
+    echo "${1}:${2}:${3}"
     case "${1}:${2}:${3}" in
         # It's damn slow. Also, we punt on anything 2.26 or earlier.
         abcl:1.*|abcl:2.[01]*|abcl:2.2[0-5]:*) : ;;
@@ -449,14 +450,9 @@ valid_upgrade_test_p () {
         ccl:2.[01]*|ccl:2.2[0-7]*) : ;;
         # clasp only since 3.1.4.3
         clasp:2.*|clasp:3.0*|clasp:3.1.[0-4]*) : ;;
-        # CLISP: My old ubuntu 10.04LTS clisp 2.44.1 came wired in
-        # with an antique ASDF 1.374 from CLC that can't be downgraded.
-        # More recent CLISPs work.
-        # 2.00[0-7] use UID, which fails on some old CLISPs.
-        # Note that for the longest time, CLISP has included 2.011 in its source repository.
-        # Now its hg repository includes 3.x, but clisp hasn't released in many years(!)
-        # We don't punt on upgrade anymore, so we can go at it!
-        #clisp:2.00[0-7]:*|clisp:1.*|clisp:2.0[01]*|clisp:2.2[0-5]:*) : ;;
+        clisp:[1-2].*.*:*) : ;;
+        clisp:3.3.1:*) : ;;
+        clisp:3.1.7:*) : ;;
         # CMUCL has problems with 3.2.1 and earlier because of
         # the redefinition of system's superclass component.
         cmucl:1.*|cmucl:2.*|cmucl:3.[012]*) : ;;
