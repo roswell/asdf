@@ -99,11 +99,9 @@ workflow:
       - l: allegro
         variant: modern
 
-# .matrix_upgrade_fail:
-#   parallel:
-#     matrix:
-#       - l: [cmucl]
-
+.matrix_upgrade_fail:
+  parallel:
+    matrix: []
 
 .build_ASDF:
   stage: build
@@ -343,15 +341,12 @@ REQUIRE_upgrade_test_cl_net:
 
 
 
-# No more tests are known to fail. But leave commented out in case it needs to
-# be resurrected.
-
-# REQUIRE upgrade test known failure:
-#   extends: .REQUIRE upgrade test template
-#   variables:
-#     ASDF_UPGRADE_TEST_TAGS: REQUIRE
-#   parallel:
-#     matrix:
-#       - l: [clasp]
-#         IMAGE_TAG: "b14e329f49998275579926da2a737885ceb2cea7"
-#   allow_failure: true
+REQUIRE upgrade test known failure:
+  extends: .REQUIRE upgrade test template
+  variables:
+    ASDF_UPGRADE_TEST_TAGS: REQUIRE
+  parallel:
+    matrix:
+      # - l: [clasp]
+      #   IMAGE_TAG: "b14e329f49998275579926da2a737885ceb2cea7"
+  allow_failure: true
