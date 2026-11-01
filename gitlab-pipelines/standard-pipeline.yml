@@ -40,66 +40,73 @@ workflow:
   rules:
     - if: '$CI_SERVER_URL == "https://git.sift.net"'
 
+# Every implementation runs in the Common Lisp Foundation's image,
+# containers.common-lisp.net/cl-docker-images/$l:$IMAGE_TAG (the templates'
+# default IMAGE; the same images are clfoundation/$l on Docker Hub).  They
+# are rebuilt weekly, so IMAGE_TAG latest follows each implementation's
+# current release.  To pin one, set IMAGE_TAG in its matrix entry.
 .matrix_common_lisp:
   parallel:
     matrix:
-      - l: sbcl
-        IMAGE: rpgoldman/sbcl:trixie
+      - l: [sbcl, ccl, abcl, clisp, ecl, cmucl]
 
       - l: allegro
-        IMAGE: rpgoldman/allegro11express
 
       - l: allegro
-        IMAGE: rpgoldman/allegro11express
         variant: modern
-
-      - l: abcl
-        IMAGE: rpgoldman/abcl:1.9.2-jdk21-jammy
-
-      - l: ccl
-        IMAGE: clfoundation/ccl:1.13-trixie
-
-      - l: clisp
-
-      - l: ecl
-        IMAGE: rpgoldman/ecl:26.3.27-trixie
-
-      - l: cmucl
 
 .matrix_regression_pass:
   parallel:
     matrix:
-      - l: sbcl
-        IMAGE: rpgoldman/sbcl:trixie
+      - l: [sbcl, ccl, abcl, clisp]
 
       - l: allegro
-        IMAGE: rpgoldman/allegro11express
 
       - l: allegro
-        IMAGE: rpgoldman/allegro11express
         variant: modern
-
-      - l: abcl
-        IMAGE: rpgoldman/abcl:1.9.2-jdk21-jammy
-
-      - l: ccl
-        IMAGE: clfoundation/ccl:1.13-trixie
-
-      - l: clisp
 
 .matrix_regression_fail:
   parallel:
     matrix:
-      - l: ecl
-        IMAGE: rpgoldman/ecl:26.3.27-trixie
+      - l: [ecl, cmucl]
 
-      - l: cmucl
+      # Implementations waiting on upstream changes, each also in the CLF
+      # images (containers.common-lisp.net/cl-docker-images/$l).  Uncomment
+      # an entry once what it waits on has landed; move it to
+      # .matrix_regression_pass when it runs clean.
+      #
+      # clasp: needs !218 (Clasp bytecode and FASO support in
+      # uiop:compile-file*, and Clasp's options in test/run-tests.sh).
+      # - l: clasp
+      #
+      # dotcl: needs !252 (dotcl support in UIOP), the dotcl case in
+      # test/run-tests.sh and test/script-support.lisp, and dotcl's fix for
+      # merge-pathnames keeping :back after a directory name.
+      # - l: dotcl
+      #
+      # egcl: needs EGCL support in UIOP and the test harness, and an EGCL
+      # release after atgreen/evergreen#874 (0.0.11 loses class-allocated
+      # slots when this ASDF is loaded over its own; fixed on EGCL's main).
+      # - l: egcl
 
+.matrix_upgrade_pass:
+  parallel:
+    matrix:
+      - l: [sbcl, ccl, abcl, ecl, clisp, cmucl]
+
+      - l: allegro
+
+      - l: allegro
+        variant: modern
+
+.matrix_upgrade_fail:
+  parallel:
+    matrix: []
 
 .build_ASDF:
   stage: build
   image:
-    name: rpgoldman/sbcl:trixie
+    name: containers.common-lisp.net/cl-docker-images/sbcl:latest
     # entrypoint: ["/bin/bash"]
   script:
     # - echo "Running custom entrypoint."
@@ -279,7 +286,7 @@ regression_test_fail_cl_net:
 .upgrade_test:
   extends:
     - .Upgrade test template
-    - .matrix_common_lisp
+    - .matrix_upgrade_pass
 
 upgrade_test_sift:
   extends:
@@ -289,6 +296,22 @@ upgrade_test_sift:
 upgrade_test_cl_net:
   extends:
     - .upgrade_test
+    - .on_cl_net
+
+.upgrade_tests_with_known_failures:
+  allow_failure: true
+  extends:
+    - .Upgrade test template
+    - .matrix_upgrade_fail
+
+upgrade_test_fail_sift:
+  extends:
+    - .upgrade_tests_with_known_failures
+    - .on_sift_net
+
+upgrade_test_fail_cl_net:
+  extends:
+    - .upgrade_tests_with_known_failures
     - .on_cl_net
 
 .REQUIRE upgrade test template:
@@ -318,15 +341,12 @@ REQUIRE_upgrade_test_cl_net:
 
 
 
-# No more tests are known to fail. But leave commented out in case it needs to
-# be resurrected.
-
-# REQUIRE upgrade test known failure:
-#   extends: .REQUIRE upgrade test template
-#   variables:
-#     ASDF_UPGRADE_TEST_TAGS: REQUIRE
-#   parallel:
-#     matrix:
-#       - l: [clasp]
-#         IMAGE_TAG: "b14e329f49998275579926da2a737885ceb2cea7"
-#   allow_failure: true
+REQUIRE upgrade test known failure:
+  extends: .REQUIRE upgrade test template
+  variables:
+    ASDF_UPGRADE_TEST_TAGS: REQUIRE
+  parallel:
+    matrix:
+      # - l: [clasp]
+      #   IMAGE_TAG: "b14e329f49998275579926da2a737885ceb2cea7"
+  allow_failure: true
