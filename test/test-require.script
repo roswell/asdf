@@ -177,7 +177,9 @@
    #+abcl :abcl-contrib
    #+allegro :sax
    #+clisp (first (remove "asdf" *dynmod-list* :test 'equal))
-   #+(or clozure cmucl) :defsystem
+   #+clozure :defsystem
+   ;; Not :defsystem: CMUCL 21f's contrib loads MK-DEFSYSTEM, which provides "MAKE".
+   #+cmucl :gray-streams
    #+ecl :sockets
    #+lispworks "comm"
    #+mkcl :walker
