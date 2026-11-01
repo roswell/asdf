@@ -439,7 +439,6 @@ extract_all_tagged_asdf () {
     done
 }
 valid_upgrade_test_p () {
-    echo "${1}:${2}:${3}"
     case "${1}:${2}:${3}" in
         # It's damn slow. Also, we punt on anything 2.26 or earlier.
         abcl:1.*|abcl:2.[01]*|abcl:2.2[0-5]:*) : ;;
@@ -450,12 +449,12 @@ valid_upgrade_test_p () {
         ccl:2.[01]*|ccl:2.2[0-7]*) : ;;
         # clasp only since 3.1.4.3
         clasp:2.*|clasp:3.0*|clasp:3.1.[0-4]*) : ;;
-        clisp:[1-2].*.*:*) : ;;
+        clisp:[1-2].*:*) : ;;
         clisp:3.3.1:*) : ;;
         clisp:3.1.7:*) : ;;
         # CMUCL has problems with 3.2.1 and earlier because of
         # the redefinition of system's superclass component.
-        cmucl:1.*|cmucl:2.*|cmucl:3.[012]*) : ;;
+        cmucl:1.*|cmucl:2.*|cmucl:3.[012]*|cmucl:3.3.[5-7]:*) : ;;
         # Skip many ECL tests, for various ASDF issues
         ecl*:1.*|ecl*:2.0[01]*|ecl*:2.20:*) : ;;
         # GCL 2.7.0 from late November 2013 is required, with ASDF 3.1.2

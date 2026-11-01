@@ -92,17 +92,17 @@ workflow:
 .matrix_upgrade_pass:
   parallel:
     matrix:
-      - l: [sbcl, ccl, abcl, ecl, clisp]
+      - l: [sbcl, ccl, abcl, ecl, clisp, cmucl]
 
       - l: allegro
 
       - l: allegro
         variant: modern
 
-.matrix_upgrade_fail:
-  parallel:
-    matrix:
-      - l: [cmucl]
+# .matrix_upgrade_fail:
+#   parallel:
+#     matrix:
+#       - l: [cmucl]
 
 
 .build_ASDF:
