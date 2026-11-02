@@ -58,7 +58,7 @@ workflow:
 .matrix_regression_pass:
   parallel:
     matrix:
-      - l: [sbcl, ccl, abcl, clisp]
+      - l: [sbcl, ccl, abcl, clisp, cmucl]
 
       - l: allegro
 
@@ -68,7 +68,7 @@ workflow:
 .matrix_regression_fail:
   parallel:
     matrix:
-      - l: [ecl, cmucl]
+      - l: [ecl]
 
       # Implementations waiting on upstream changes, each also in the CLF
       # images (containers.common-lisp.net/cl-docker-images/$l).  Uncomment
