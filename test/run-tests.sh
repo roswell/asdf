@@ -450,8 +450,6 @@ valid_upgrade_test_p () {
         # clasp only since 3.1.4.3
         clasp:2.*|clasp:3.0*|clasp:3.1.[0-4]*) : ;;
         clisp:[1-2].*:*) : ;;
-        clisp:3.3.1:*) : ;;
-        clisp:3.1.7:*) : ;;
         # CMUCL has problems with 3.2.1 and earlier because of
         # the redefinition of system's superclass component.
         cmucl:1.*|cmucl:2.*|cmucl:3.[012]*|cmucl:3.3.[5-7]:*) : ;;
