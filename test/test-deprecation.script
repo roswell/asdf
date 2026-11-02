@@ -1,6 +1,11 @@
 ;;-*- Lisp -*-
 (setf asdf::*asdf-version* "6.7.8")
 
+;; Clasp before 3 compiled through Cleavir's CST-to-AST and wrapped these
+;; conditions in its own classes; Clasp 3 passes them through as other
+;; implementations do.
+#+clasp (when (find-package "CLEAVIR-CST-TO-AST") (pushnew :clasp-cst *features*))
+
 (DBG "Check still-valid code")
 (asdf::with-asdf-deprecation (:style-warning "7.0")
   (defun still-valid () t))
@@ -16,8 +21,8 @@
      (check-deprecation ,condition ,name ,body)
      (nest #+(or abcl (and ecl ecl-bytecmp) mkcl) (does-not-signal condition)
            #+ccl (signals ccl::compiler-warning)
-           #+clasp (signals CLEAVIR-CST-TO-AST:COMPILER-MACRO-EXPANSION-STYLE-WARNING)
-           #-(or abcl clasp ccl (and ecl ecl-bytecmp) mkcl)
+           #+clasp-cst (signals CLEAVIR-CST-TO-AST:COMPILER-MACRO-EXPANSION-STYLE-WARNING)
+           #-(or abcl clasp-cst ccl (and ecl ecl-bytecmp) mkcl)
            (check-deprecation ,condition ,name)
            (compile () '(lambda () ,body)))))
 
@@ -26,8 +31,8 @@
      (check-deprecation ,condition ,name ,body)
      (nest #+(or abcl (and ecl ecl-bytecmp) mkcl) (does-not-signal condition)
            #+ccl (signals ccl::compiler-warning)
-           #+clasp (signals CLEAVIR-CST-TO-AST:COMPILER-MACRO-EXPANSION-WARNING)
-           #-(or abcl clasp ccl (and ecl ecl-bytecmp) mkcl)
+           #+clasp-cst (signals CLEAVIR-CST-TO-AST:COMPILER-MACRO-EXPANSION-WARNING)
+           #-(or abcl clasp-cst ccl (and ecl ecl-bytecmp) mkcl)
            (check-deprecation ,condition ,name)
            (compile () '(lambda () ,body)))))
 
@@ -47,10 +52,10 @@
   `(progn
      (check-deprecation ,condition ,name ,body)
      (nest #+(or cmucl (and ecl (not ecl-bytecmp))) (signals c::compiler-error)
-           #+clasp (signals CLEAVIR-CST-TO-AST:MACROEXPANSION-ERROR)
+           #+clasp-cst (signals CLEAVIR-CST-TO-AST:MACROEXPANSION-ERROR)
            #+mkcl (errors compiler:compiler-error)
            #+sbcl (signals sb-c:compiler-error)
-           #-(or clasp cmucl (and ecl (not ecl-bytecmp)) mkcl sbcl)
+           #-(or clasp-cst cmucl (and ecl (not ecl-bytecmp)) mkcl sbcl)
            (check-deprecation ,condition ,name)
            (compile () '(lambda () ,body)))))
 
