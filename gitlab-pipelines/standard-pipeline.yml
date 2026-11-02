@@ -58,7 +58,7 @@ workflow:
 .matrix_regression_pass:
   parallel:
     matrix:
-      - l: [sbcl, ccl, abcl, clisp, cmucl]
+      - l: [sbcl, ccl, abcl, clisp, cmucl, clasp]
 
       - l: allegro
 
