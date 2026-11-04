@@ -13,7 +13,8 @@
   (defparameter +test-data+
     #+sbcl      '(:sb-ext    :sb :exit)
     #+ccl       '(:ccl       :cc :quit)
-    #+(or ecl abcl cmu) '(:ext       :ex :exit)
+    #+(or ecl abcl) '(:ext       :ex :exit)
+    #+cmu       '(:ext       :ex :quit)
     #+clasp     '(:core      :ex :quit)
     #+lispworks '(:lispworks :ex :quit)
     #+allegro   '(:excl      :ex :exit))
