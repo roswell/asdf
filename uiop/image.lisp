@@ -73,12 +73,13 @@ This is designed to abstract away the implementation specific quit forms."
     #+lispworks (lispworks:quit :status code :confirm nil :return nil :ignore-errors-p t)
     #+mcl (progn code (ccl:quit)) ;; or should we use FFI to call libc's exit(3) ?
     #+mkcl (mk-ext:quit :exit-code code)
+    #+miser (miser-sys:exit :code code :abort (not finish-output))
     #+sbcl #.(let ((exit (find-symbol* :exit :sb-ext nil))
                    (quit (find-symbol* :quit :sb-ext nil)))
                (cond
                  (exit `(,exit :code code :abort (not finish-output)))
                  (quit `(,quit :unix-status code :recklessly-p (not finish-output)))))
-    #-(or abcl allegro clasp clisp clozure cmucl ecl gcl genera lispworks mcl mkcl sbcl scl xcl)
+    #-(or abcl allegro clasp clisp clozure cmucl ecl gcl genera lispworks mcl miser mkcl sbcl scl xcl)
     (not-implemented-error 'quit "(called with exit code ~S)" code))
 
   (defun die (code format &rest arguments)
@@ -144,6 +145,8 @@ This is designed to abstract away the implementation specific quit forms."
     #+mezzano
     (let ((*standard-output* stream))
       (sys.int::backtrace count))
+    #+miser
+    (miser-ext:backtrace :count (or count 1000) :stream stream)
     #+sbcl
     (sb-debug:print-backtrace :stream stream :count (or count most-positive-fixnum))
     #+xcl
@@ -236,8 +239,9 @@ depending on whether *LISP-INTERACTION* is set, enter debugger or die"
     #+lispworks sys:*line-arguments-list*
     #+mkcl (loop :for i :from 0 :below (mkcl:argc) :collect (mkcl:argv i))
     #+sbcl sb-ext:*posix-argv*
+    #+miser miser-sys:*command-line*
     #+xcl system:*argv*
-    #-(or abcl allegro clasp clisp clozure cmucl ecl gcl genera lispworks mcl mezzano mkcl sbcl scl xcl)
+    #-(or abcl allegro clasp clisp clozure cmucl ecl gcl genera lispworks mcl mezzano miser mkcl sbcl scl xcl)
     (not-implemented-error 'raw-command-line-arguments))
 
   (defun command-line-arguments (&optional (arguments (raw-command-line-arguments)))
@@ -246,6 +250,8 @@ Assume the calling conventions of a generated script that uses --
 if we are not called from a directly executable image."
     (block nil
       #+abcl (return arguments)
+      ;; Miser separates the program's arguments from its own.
+      #+miser (return (miser-sys:program-arguments))
       ;; SBCL and Allegro already separate user arguments from implementation arguments.
       #-(or sbcl allegro)
       (unless (eq *image-dumped-p* :executable)
@@ -266,7 +272,7 @@ Otherwise, return NIL."
     (cond
       ((eq *image-dumped-p* :executable) ; yes, this ARGV0 is our argv0 !
        ;; NB: not currently available on ABCL, Corman, Genera, MCL
-       (or #+(or allegro clisp clozure cmucl gcl lispworks sbcl scl xcl)
+       (or #+(or allegro clisp clozure cmucl gcl lispworks miser sbcl scl xcl)
            (first (raw-command-line-arguments))
            #+(or clasp ecl) (si:argv 0) #+mkcl (mkcl:argv 0)))
       (t ;; argv[0] is the name of the interpreter.
@@ -356,7 +362,7 @@ or COMPRESSION on SBCL, and APPLICATION-TYPE on SBCL/Windows."
     (setf *image-dump-hook* dump-hook)
     (call-image-dump-hook)
     (setf *image-restored-p* nil)
-    #-(or clisp clozure (and cmucl executable) lispworks sbcl scl)
+    #-(or clisp clozure (and cmucl executable) lispworks miser sbcl scl)
     (when executable
       (not-implemented-error 'dump-image "dumping an executable"))
     #+allegro ;; revised with help from Franz
@@ -427,7 +433,11 @@ or COMPRESSION on SBCL, and APPLICATION-TYPE on SBCL/Windows."
               #+(and sbcl os-windows) ;; passing :application-type :gui will disable the console window.
               ;; the default is :console - only works with SBCL 1.1.15 or later.
               (when application-type (list :application-type application-type)))))
-    #-(or allegro clisp clozure cmucl gcl lispworks sbcl scl)
+    #+miser
+    (if executable
+        (miser-exe:save-executable filename :toplevel #'restore-image)
+        (miser-exe:save-the-world filename :exit t))
+    #-(or allegro clisp clozure cmucl gcl lispworks miser sbcl scl)
     (not-implemented-error 'dump-image))
 
   (defun create-image (destination lisp-object-files

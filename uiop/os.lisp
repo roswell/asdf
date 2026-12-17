@@ -116,7 +116,8 @@ use getenvp to return NIL in such a case."
                 (ccl:%get-cstring value))))
     #+mkcl (#.(or (find-symbol* 'getenv :si nil) (find-symbol* 'getenv :mk-ext nil)) x)
     #+sbcl (sb-ext:posix-getenv x)
-    #-(or abcl allegro clasp clisp clozure cmucl cormanlisp ecl gcl genera lispworks mcl mezzano mkcl sbcl scl xcl)
+    #+miser (miser-sys:getenv x)
+    #-(or abcl allegro clasp clisp clozure cmucl cormanlisp ecl gcl genera lispworks mcl mezzano miser mkcl sbcl scl xcl)
     (not-implemented-error 'getenv))
 
   (defsetf getenv (x) (val)
@@ -133,7 +134,8 @@ use getenvp to return NIL in such a case."
          #+lispworks `(setf (lispworks:environment-variable ,x) ,val)
          #+mkcl `(mkcl:setenv ,x ,val)
          #+sbcl `(progn (require :sb-posix) (symbol-call :sb-posix :setenv ,x ,val 1))
-         #-(or allegro clasp clisp clozure cmucl ecl lispworks mkcl sbcl)
+         #+miser `(setf (miser-sys:getenv ,x) ,val)
+         #-(or allegro clasp clisp clozure cmucl ecl lispworks miser mkcl sbcl)
          '(not-implemented-error '(setf getenv))
          ;; VAL is NIL, unset the variable
          #+allegro `(symbol-call :excl.osi :unsetenv ,x)
@@ -145,7 +147,8 @@ use getenvp to return NIL in such a case."
          #+lispworks `(setf (lispworks:environment-variable ,x) ,val) ; according to their docs, this should unset the variable
          #+mkcl `(mkcl:setenv ,x ,val) ; like other ECL-family implementations, don't see UNSETENV
          #+sbcl `(progn (require :sb-posix) (symbol-call :sb-posix :unsetenv ,x))
-         #-(or allegro clisp clozure cmucl ecl lispworks mkcl sbcl)
+         #+miser `(setf (miser-sys:getenv ,x) nil)
+         #-(or allegro clisp clozure cmucl ecl lispworks miser mkcl sbcl)
          '(not-implemented-error 'unsetenv))
         `(if ,val
              #+allegro (setf (sys:getenv ,x) ,val)
@@ -157,7 +160,8 @@ use getenvp to return NIL in such a case."
              #+lispworks (setf (lispworks:environment-variable ,x) ,val)
              #+mkcl (mkcl:setenv ,x ,val)
              #+sbcl (progn (require :sb-posix) (symbol-call :sb-posix :setenv ,x ,val 1))
-             #-(or allegro clasp clisp clozure cmucl ecl lispworks mkcl sbcl)
+             #+miser (setf (miser-sys:getenv ,x) ,val)
+             #-(or allegro clasp clisp clozure cmucl ecl lispworks miser mkcl sbcl)
              '(not-implemented-error '(setf getenv))
              ;; VAL is NIL, unset the variable
              #+allegro (symbol-call :excl.osi :unsetenv ,x)
@@ -169,7 +173,8 @@ use getenvp to return NIL in such a case."
              #+lispworks (setf (lispworks:environment-variable ,x) ,val) ; according to their docs, this should unset the variable
              #+mkcl (mkcl:setenv ,x ,val) ; like other ECL-family implementations, don't see UNSETENV
              #+sbcl (progn (require :sb-posix) (symbol-call :sb-posix :unsetenv ,x))
-             #-(or allegro clisp clozure cmucl ecl lispworks mkcl sbcl)
+             #+miser (setf (miser-sys:getenv ,x) nil)
+             #-(or allegro clisp clozure cmucl ecl lispworks miser mkcl sbcl)
              '(not-implemented-error 'unsetenv))))
 
   (defun getenvp (x)
@@ -201,7 +206,7 @@ then returning the non-empty string value of the variable"
      '(:abcl (:acl :allegro) (:ccl :clozure) :clisp (:corman :cormanlisp)
        (:cmu :cmucl :cmu) :clasp :ecl :gcl
        (:lwpe :lispworks-personal-edition) (:lw :lispworks)
-       :mcl :mezzano :mkcl :sbcl :scl (:smbx :symbolics) :xcl)))
+       :mcl :mezzano :miser :mkcl :sbcl :scl (:smbx :symbolics) :xcl)))
 
   (defvar *implementation-type* (implementation-type)
     "The type of Lisp implementation used, as a short UIOP-standardized keyword")
@@ -286,6 +291,8 @@ then returning the non-empty string value of the variable"
                   (when (and fname (fboundp fname))
                     (funcall fname)))
                 s)
+        ;; Tapes load only in a Miser with the same version and ABI.
+        #+miser (format nil "~A-~(~8,'0X~)" s (ldb (byte 32 32) (miser-ext:abi-fingerprint)))
         s))))
 
   (defun implementation-identifier ()
@@ -306,7 +313,7 @@ suitable for use as a directory name to segregate Lisp FASLs, C dynamic librarie
 (with-upgradability ()
   (defun hostname ()
     "return the hostname of the current host"
-    #+(or abcl clasp clozure cmucl ecl genera lispworks mcl mezzano mkcl sbcl scl xcl) (machine-instance)
+    #+(or abcl clasp clozure cmucl ecl genera lispworks mcl mezzano miser mkcl sbcl scl xcl) (machine-instance)
     #+cormanlisp "localhost" ;; is there a better way? Does it matter?
     #+allegro (symbol-call :excl.osi :gethostname)
     #+clisp (first (split-string (machine-instance) :separator " "))
@@ -327,6 +334,7 @@ suitable for use as a directory name to segregate Lisp FASLs, C dynamic librarie
   (defun getcwd ()
     "Get the current working directory as per POSIX getcwd(3), as a pathname object"
     (or #+(or abcl genera mezzano xcl) (truename *default-pathname-defaults*) ;; d-p-d is canonical!
+        #+miser (miser-sys:current-directory)
         #+allegro (excl::current-directory)
         #+clisp (ext:default-directory)
         #+clozure (ccl:current-directory)
@@ -357,7 +365,8 @@ suitable for use as a directory name to segregate Lisp FASLs, C dynamic librarie
       #+lispworks (hcl:change-directory x)
       #+mkcl (mk-ext:chdir x)
       #+sbcl (progn (require :sb-posix) (symbol-call :sb-posix :chdir (sb-ext:native-namestring x)))
-      #-(or abcl allegro clasp clisp clozure cmucl cormanlisp ecl gcl genera lispworks mkcl sbcl scl xcl)
+      #+miser (setf (miser-sys:current-directory) x)
+      #-(or abcl allegro clasp clisp clozure cmucl cormanlisp ecl gcl genera lispworks miser mkcl sbcl scl xcl)
       (not-implemented-error 'chdir))))
 
 
