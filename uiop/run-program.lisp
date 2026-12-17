@@ -221,7 +221,7 @@ Programmers are encouraged to define their own methods for this generic function
 via SLURP-INPUT-STREAM or VOMIT-OUTPUT-STREAM (return T),
 or whether it's already taken care of by the implementation's underlying run-program."
     (not (typep specifier '(or null string pathname (member :interactive :output)
-                            #+(or cmucl (and sbcl os-unix) scl) (or stream (eql t))
+                            #+(or cmucl miser (and sbcl os-unix) scl) (or stream (eql t))
                             #+lispworks file-stream))))
 
   (defun %run-program (command &rest keys &key &allow-other-keys)
@@ -279,7 +279,7 @@ or whether it's already taken care of by the implementation's underlying run-pro
         (typecase activity-spec
           ((or null string pathname (eql :interactive))
            (easy-case))
-          #+(or cmucl (and sbcl os-unix) scl) ;; streams are only easy on implementations that try very hard
+          #+(or cmucl miser (and sbcl os-unix) scl) ;; streams are only easy on implementations that try very hard
           (stream
            (if stream-easy-p (easy-case) (hard-case)))
           (t
@@ -422,7 +422,7 @@ or whether it's already taken care of by the implementation's underlying run-pro
     (when (member :stream (list input output error-output))
       (parameter-error "~S: ~S is not allowed as synchronous I/O redirection argument"
                        'run-program :stream))
-    #+(or abcl allegro clozure cmucl ecl (and lispworks os-unix) mkcl sbcl scl)
+    #+(or abcl allegro clozure cmucl ecl (and lispworks os-unix) miser mkcl sbcl scl)
     (let (#+(or abcl ecl mkcl)
             (version (parse-version
                       #-abcl
@@ -560,14 +560,14 @@ RUN-PROGRAM returns 3 values:
 or an indication of failure via the EXIT-CODE of the process"
     (declare (ignorable input output error-output if-input-does-not-exist if-output-exists
                         if-error-output-exists element-type external-format ignore-error-status))
-    #-(or abcl allegro clasp clisp clozure cmucl cormanlisp ecl gcl lispworks mcl mkcl sbcl scl xcl)
+    #-(or abcl allegro clasp clisp clozure cmucl cormanlisp ecl gcl lispworks mcl miser mkcl sbcl scl xcl)
     (not-implemented-error 'run-program)
     (apply (if (or force-shell
                    ;; Per doc string, set FORCE-SHELL to T if we get command as a string.
                    ;; But don't override user's specified preference. [2015/06/29:rpg]
                    (and (stringp command)
                         (or (not force-shell-suppliedp)
-                            #-(or allegro clisp clozure sbcl) (os-cond ((os-windows-p) t))))
+                            #-(or allegro clisp clozure miser sbcl) (os-cond ((os-windows-p) t))))
                    #+(or clasp clisp cormanlisp gcl (and lispworks os-windows) mcl xcl) t
                    ;; A race condition in ECL <= 16.0.0 prevents using ext:run-program
                    #+ecl #.(if-let (ver (parse-version (lisp-implementation-version)))

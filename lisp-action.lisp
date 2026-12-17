@@ -202,7 +202,18 @@ an OPERATION and a COMPONENT."
 an OPERATION and a COMPONENT."
     (if-let (fasl (first (input-files o c)))
             (let ((*package* (find-package '#:common-lisp-user)))
-              (load* fasl))))
+              #-miser (load* fasl)
+              ;; Compile again a tape that another Miser wrote, or that is damaged.
+              #+miser (when (block stale
+                              (handler-bind ((miser-ext:invalid-tape
+                                               #'(lambda (condition)
+                                                   (when (equal (truename* (file-error-pathname condition))
+                                                                (truename* fasl))
+                                                     (return-from stale t)))))
+                                (load* fasl)
+                                nil))
+                        (perform (make-operation 'compile-op) c)
+                        (load* fasl)))))
   (defmethod perform ((o load-op) (c cl-source-file))
     (perform-lisp-load-fasl o c))
   (defmethod perform ((o load-op) (c static-file))

@@ -154,16 +154,16 @@ argument to pass to the internal RUN-PROGRAM"
       ((eql :interactive)
        #+(or allegro lispworks) nil
        #+clisp :terminal
-       #+(or abcl clasp clozure cmucl ecl mkcl sbcl scl) t
-       #-(or abcl clasp clozure cmucl ecl mkcl sbcl scl allegro lispworks clisp)
+       #+(or abcl clasp clozure cmucl ecl miser mkcl sbcl scl) t
+       #-(or abcl clasp clozure cmucl ecl miser mkcl sbcl scl allegro lispworks clisp)
        (not-implemented-error :interactive-output
                               "On this lisp implementation, cannot interpret ~a value of ~a"
                               specifier role))
       ((eql :output)
        (cond ((eq role :error-output)
-              #+(or abcl allegro clasp clozure cmucl ecl lispworks mkcl sbcl scl)
+              #+(or abcl allegro clasp clozure cmucl ecl lispworks miser mkcl sbcl scl)
               :output
-              #-(or abcl allegro clasp clozure cmucl ecl lispworks mkcl sbcl scl)
+              #-(or abcl allegro clasp clozure cmucl ecl lispworks miser mkcl sbcl scl)
               (not-implemented-error :error-output-redirect
                                      "Can't send ~a to ~a on this lisp implementation."
                                      role specifier))
@@ -274,11 +274,12 @@ MAKE-INSTANCE. Primarily, it is being made available to enable type-checking."))
       #+(and lispworks (not lispworks7+)) process
       #+mkcl (mkcl:process-id process)
       #+sbcl (sb-ext:process-pid process)
-      #-(or abcl allegro clasp clozure cmucl ecl mkcl lispworks sbcl scl)
+      #+miser (miser-sys:process-pid process)
+      #-(or abcl allegro clasp clozure cmucl ecl miser mkcl lispworks sbcl scl)
       (not-implemented-error 'process-info-pid)))
 
   (defun %process-status (process-info)
-    #-(or allegro clozure cmucl ecl lispworks mkcl sbcl scl)
+    #-(or allegro clozure cmucl ecl lispworks miser mkcl sbcl scl)
     (not-implemented-error '%process-status)
     (if-let (exit-code (slot-value process-info 'exit-code))
       (return-from %process-status
@@ -328,6 +329,10 @@ MAKE-INSTANCE. Primarily, it is being made available to enable type-checking."))
                          ;; called for stopped processes to determine
                          ;; the signal that stopped them
                          (values status (sb-ext:process-exit-code process))))
+            #+miser (let ((status (miser-sys:process-status process)))
+                      (if (eq status :running)
+                          :running
+                          (values status (miser-sys:process-exit-code process))))
             #+scl (let ((status (ext:process-status process)))
                                (if (member status '(:exited :signaled))
                                    ;; Calling ext:process-exit-code on
@@ -350,7 +355,8 @@ MAKE-INSTANCE. Primarily, it is being made available to enable type-checking."))
       #+abcl (sys:process-alive-p (slot-value process-info 'process))
       #+(or cmucl scl) (ext:process-alive-p (slot-value process-info 'process))
       #+sbcl (sb-ext:process-alive-p (slot-value process-info 'process))
-      #-(or abcl cmucl sbcl scl) (find (%process-status process-info)
+      #+miser (miser-sys:process-alive-p (slot-value process-info 'process))
+      #-(or abcl cmucl miser sbcl scl) (find (%process-status process-info)
                                        '(:running :stopped :continued :resumed))))
 
   (defun wait-process (process-info)
@@ -368,13 +374,14 @@ might otherwise be irrevocably lost."
         (values exit-code signal-code)
         exit-code)
       (let ((process (slot-value process-info 'process)))
-        #-(or abcl allegro clasp clozure cmucl ecl lispworks mkcl sbcl scl)
+        #-(or abcl allegro clasp clozure cmucl ecl lispworks miser mkcl sbcl scl)
         (not-implemented-error 'wait-process)
         (when process
           ;; 1- wait
           #+clozure (ccl::external-process-wait process)
           #+(or cmucl scl) (ext:process-wait process)
           #+sbcl (sb-ext:process-wait process)
+          #+miser (miser-sys:process-wait process)
           ;; 2- extract result
           (multiple-value-bind (exit-code signal-code)
               (progn
@@ -417,7 +424,12 @@ might otherwise be irrevocably lost."
                              (code (sb-ext:process-exit-code process)))
                          (if (eq status :signaled)
                              (values nil code)
-                             code)))
+                             code))
+                #+miser (let ((status (miser-sys:process-status process))
+                              (code (miser-sys:process-exit-code process)))
+                          (if (eq status :signaled)
+                              (values nil code)
+                              code)))
             (if signal-code
                 (let ((%exit-code (%signal-to-exit-code signal-code)))
                   (setf (slot-value process-info 'exit-code) %exit-code
@@ -438,7 +450,8 @@ might otherwise be irrevocably lost."
                                            signal :error-if-exited nil)
     #+(or cmucl scl) (ext:process-kill (slot-value process-info 'process) signal)
     #+sbcl (sb-ext:process-kill (slot-value process-info 'process) signal)
-    #-(or allegro clozure cmucl sbcl scl)
+    #+miser (miser-sys:process-kill (slot-value process-info 'process) signal)
+    #-(or allegro clozure cmucl miser sbcl scl)
     (if-let (pid (process-info-pid process-info))
       (symbol-call :uiop :run-program
                    (format nil "kill -~a ~a" signal pid) :ignore-error-status t)))
@@ -463,7 +476,9 @@ race conditions."
     #+lispworks7+ (sys:pipe-kill-process (slot-value process-info 'process))
     #+mkcl (mk-ext:terminate-process (slot-value process-info 'process)
                                      :force urgent)
-    #-(or abcl clasp ecl lispworks7+ mkcl)
+    ;; On Windows, any signal ends the process.
+    #+miser (miser-sys:process-kill (slot-value process-info 'process) (if urgent 9 15))
+    #-(or abcl clasp ecl lispworks7+ miser mkcl)
     (os-cond
      ((os-unix-p) (%posix-send-signal process-info (if urgent 9 15)))
      ((os-windows-p) (if-let (pid (process-info-pid process-info))
@@ -547,10 +562,33 @@ stream. Additionally, the implementations that support streams may have
 differing behavior on how those streams are filled with data. If data is not
 periodically read from the child process and sent to the stream, the child
 could block because its output buffers are full."
-    #-(or abcl allegro clasp clozure cmucl ecl (and lispworks os-unix) mkcl sbcl scl)
+    #-(or abcl allegro clasp clozure cmucl ecl (and lispworks os-unix) miser mkcl sbcl scl)
     (progn command keys input output error-output directory element-type external-format
            if-input-does-not-exist if-output-exists if-error-output-exists ;; ignore
            (not-implemented-error 'launch-program))
+    #+miser
+    (progn ;; see comments for these functions
+      (%handle-if-does-not-exist input if-input-does-not-exist)
+      (%handle-if-exists output if-output-exists)
+      (%handle-if-exists error-output if-error-output-exists))
+    #+miser
+    (let ((process-info (make-instance 'process-info))
+          (process (miser-sys:run-program
+                    command
+                    :input (%normalize-io-specifier input :input)
+                    :output (%normalize-io-specifier output :output)
+                    :error (%normalize-io-specifier error-output :error-output)
+                    :if-input-does-not-exist :error
+                    :if-output-exists :append
+                    :if-error-exists :append
+                    :directory directory :wait nil
+                    :element-type element-type :external-format external-format)))
+      keys ; the other keywords are UIOP's own
+      (setf (slot-value process-info 'process) process
+            (slot-value process-info 'input-stream) (miser-sys:process-input process)
+            (slot-value process-info 'output-stream) (miser-sys:process-output process)
+            (slot-value process-info 'error-output-stream) (miser-sys:process-error process))
+      process-info)
     #+allegro
     (when (some #'(lambda (stream)
                     (and (streamp stream)

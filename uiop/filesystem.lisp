@@ -34,7 +34,8 @@
         #+clozure (with-pathname-defaults () (ccl:native-translated-namestring p)) ; see ccl bug 978
         #+(or cmucl scl) (ext:unix-namestring p nil)
         #+sbcl (sb-ext:native-namestring p)
-        #-(or clozure cmucl sbcl scl)
+        #+miser (miser-sys:native-namestring p)
+        #-(or clozure cmucl miser sbcl scl)
         (os-cond
          ((os-unix-p) (unix-namestring p))
          (t (namestring p))))))
@@ -50,7 +51,8 @@ a CL pathname satisfying all the specified constraints as per ENSURE-PATHNAME"
                  #+cmucl (uiop/os::parse-unix-namestring* string)
                  #+sbcl (sb-ext:parse-native-namestring string)
                  #+scl (lisp::parse-unix-namestring string)
-                 #-(or clozure cmucl sbcl scl)
+                 #+miser (miser-sys:parse-native-namestring string)
+                 #-(or clozure cmucl miser sbcl scl)
                  (os-cond
                   ((os-unix-p) (parse-unix-namestring string :ensure-directory ensure-directory))
                   (t (parse-namestring string))))))
@@ -174,7 +176,8 @@ Try to override the defaults to not resolving symlinks, if implementation allows
                                #+(or cmucl scl) '(:follow-links nil :truenamep nil)
                                #+lispworks '(:link-transparency nil)
                                #+sbcl (when (find-symbol* :resolve-symlinks '#:sb-impl nil)
-                                        '(:resolve-symlinks nil))))))
+                                        '(:resolve-symlinks nil))
+                               #+miser '(:resolve-symlinks nil)))))
 
   (defun filter-logical-directory-results (directory entries merger)
     "If DIRECTORY isn't a logical pathname, return ENTRIES. If it is,
@@ -631,7 +634,8 @@ in an atomic way if the implementation allows."
                `(,dd directory-pathname) ;; requires SBCL 1.0.44 or later
                `(progn (require :sb-posix) (symbol-call :sb-posix :rmdir directory-pathname)))
     #+xcl (symbol-call :uiop :run-program `("rmdir" ,(native-namestring directory-pathname)))
-    #-(or abcl allegro clasp clisp clozure cmucl cormanlisp digitool ecl gcl genera lispworks mkcl sbcl scl xcl)
+    #+miser (miser-sys:delete-directory directory-pathname)
+    #-(or abcl allegro clasp clisp clozure cmucl cormanlisp digitool ecl gcl genera lispworks miser mkcl sbcl scl xcl)
     (not-implemented-error 'delete-empty-directory "(on your platform)")) ; genera
 
   (defun delete-directory-tree (directory-pathname &key (validate nil validatep) (if-does-not-exist :error))
@@ -664,7 +668,7 @@ If you're suicidal or extremely confident, just use :VALIDATE T."
           (error "~S was asked to delete ~S but the directory does not exist"
               'delete-directory-tree directory-pathname))
          (:ignore nil)))
-      #-(or allegro cmucl clozure genera sbcl scl)
+      #-(or allegro cmucl clozure genera miser sbcl scl)
       ((os-unix-p) ;; On Unix, don't recursively walk the directory and delete everything in Lisp,
        ;; except on implementations where we can prevent DIRECTORY from following symlinks;
        ;; instead spawn a standard external program to do the dirty work.
@@ -678,9 +682,11 @@ If you're suicidal or extremely confident, just use :VALIDATE T."
        #+sbcl #.(if-let (dd (find-symbol* :delete-directory :sb-ext nil))
                   `(,dd directory-pathname :recursive t) ;; requires SBCL 1.0.44 or later
                   '(error "~S requires SBCL 1.0.44 or later" 'delete-directory-tree))
+       ;; Links in the tree are deleted, never followed.
+       #+miser (miser-sys:delete-directory directory-pathname :recursive t)
        ;; Outside Unix or on CMUCL and SCL that can avoid following symlinks,
        ;; do things the hard way.
-       #-(or allegro clozure genera sbcl)
+       #-(or allegro clozure genera miser sbcl)
        (let ((sub*directories
                (while-collecting (c)
                  (collect-sub*directories directory-pathname t t #'c))))
